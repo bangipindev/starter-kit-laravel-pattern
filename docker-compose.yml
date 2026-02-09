@@ -1,0 +1,72 @@
+# version: "3.9"
+
+services:
+  db_core:
+    image: mysql:8
+    container_name: db_core
+    restart: always
+    env_file:
+      - .env
+    ports:
+      - "33066:3306"
+    volumes:
+      - basisdata_cgl:/var/lib/mysql
+    command:
+      - --innodb-buffer-pool-size=512M
+      - --max-connections=300
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - livewire
+
+  app_core:
+    user: root
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: localapps_core:latest
+    container_name: app_core
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "8800:8000"
+    depends_on:
+      - db_core
+    volumes:
+      - .:/app
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - livewire
+    # extra_hosts:
+    #   - "host.docker.internal:host-gateway"
+
+  queue_core:
+    image: localapps_core:latest
+    restart: unless-stopped
+    command: >
+      php artisan queue:work
+      --sleep=3
+      --tries=3
+      --timeout=90
+    env_file:
+      - .env
+    volumes:
+      - .:/app
+    depends_on:
+      - db_core
+    networks:
+      - livewire
+
+networks:
+  livewire:
+    driver: bridge
+
+volumes:
+  basisdata:
+  caddy_data:
+  caddy_config:

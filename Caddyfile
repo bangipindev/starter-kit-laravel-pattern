@@ -1,0 +1,29 @@
+{
+    frankenphp {
+        num_threads 8
+        max_threads 16
+    }
+    order php_server before file_server
+    auto_https off
+}
+
+:8000
+root * /app/public
+encode zstd gzip
+
+php_server {
+    try_files {path} /index.php
+}
+
+file_server
+
+header {
+    X-Content-Type-Options nosniff
+    X-Frame-Options DENY
+    Referrer-Policy no-referrer-when-downgrade
+}
+
+log {
+    output stdout
+    level ERROR
+}
